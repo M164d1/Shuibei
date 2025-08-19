@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深圳水贝黄金市场交互式购物应用</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals & Soft Gold -->
+    <!-- Application Structure Plan: A task-oriented SPA with a top dashboard for quick calculations, followed by interactive sections for price breakdown (chart), market exploration (clickable map), itineraries (toggles), and transaction tips. This non-linear structure allows users to access specific information on demand, which is more useful than a linear document for a shopping guide. -->
+    <!-- Visualization & Content Choices: 1. Pricing Formula -> Interactive Calculator (JS) -> Goal: Planning/Informing -> Lets users apply the core rule to their own budget. 2. Labor Fee Table -> Chart.js Bar Chart -> Goal: Comparing -> Visualizes cost differences between crafts. 3. Building List/Map -> Interactive Grid Directory (JS Clicks) -> Goal: Organizing/Exploring -> Turns a static list into an explorable map-like interface. 4. Itineraries -> Toggleable Timelines (JS) -> Goal: Guiding -> Presents clear, separate paths for users. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+            background-color: #FDFBF5;
+            color: #4A4A4A;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #D4AF37;
+            border-bottom-color: #D4AF37;
+        }
+        .card {
+            background-color: #FFFFFF;
+            border: 1px solid #F0EAD6;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(212, 175, 55, 0.1);
+        }
+        .btn-primary {
+            background-color: #D4AF37;
+            color: #FFFFFF;
+            transition: background-color 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #C39C2D;
+        }
+        .btn-secondary {
+            background-color: #F0EAD6;
+            color: #8B5A2B;
+            transition: background-color 0.3s ease;
+        }
+        .btn-secondary.active {
+            background-color: #D4AF37;
+            color: #FFFFFF;
+        }
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 40;
+        }
+        .modal-content {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-30 shadow-sm border-b border-gray-200">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <span class="font-bold text-xl text-amber-700">水贝淘金图</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#quick-guide" class="nav-link px-3 py-2 rounded-md text-sm font-medium">攻略速览</a>
+                        <a href="#price-decoder" class="nav-link px-3 py-2 rounded-md text-sm font-medium">价格解密</a>
+                        <a href="#market-map" class="nav-link px-3 py-2 rounded-md text-sm font-medium">市场地图</a>
+                        <a href="#treasure-routes" class="nav-link px-3 py-2 rounded-md text-sm font-medium">寻宝路线</a>
+                        <a href="#transaction-tips" class="nav-link px-3 py-2 rounded-md text-sm font-medium">交易锦囊</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        
+        <section id="quick-guide" class="mb-16 scroll-mt-20">
+            <h1 class="text-3xl md:text-4xl font-bold text-center text-amber-800 mb-4">战略购物者权威指南</h1>
+            <p class="text-center text-lg text-gray-600 mb-12 max-w-3xl mx-auto">欢迎来到深圳水贝黄金市场。本应用将复杂的攻略转化为您的随身智能向导，助您精准决策，满载而归。</p>
+            
+            <div class="grid md:grid-cols-2 gap-8 items-start">
+                <div class="card p-6 rounded-xl shadow-lg">
+                    <h3 class="text-xl font-bold text-amber-700 mb-4">价格估算器</h3>
+                    <p class="text-sm text-gray-500 mb-4">输入实时金价和目标克重，选择工艺类型，动态估算您的购物预算。工费范围已根据市场行情预设，可拖动滑块模拟议价。</p>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="gold-price" class="block text-sm font-medium text-gray-700">当日金价 (元/克)</label>
+                            <input type="number" id="gold-price" value="550" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-amber-500 focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label for="gold-weight" class="block text-sm font-medium text-gray-700">目标克重 (克)</label>
+                            <input type="number" id="gold-weight" value="10" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-amber-500 focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label for="craft-type" class="block text-sm font-medium text-gray-700">工艺类型</label>
+                            <select id="craft-type" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-amber-500 focus:border-amber-500 sm:text-sm rounded-md">
+                                <option value="basic">素圈/机器工</option>
+                                <option value="modern">3D硬金/5G黄金</option>
+                                <option value="ancient">古法黄金</option>
+                                <option value="complex">复杂设计/设计师款</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="labor-fee" class="block text-sm font-medium text-gray-700">工费 (元/克): <span id="labor-fee-value" class="font-bold text-amber-600"></span></label>
+                            <input type="range" id="labor-fee" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-gray-200">
+                        <p class="text-lg font-semibold text-gray-800">估算总价:</p>
+                        <p id="total-price" class="text-3xl font-bold text-amber-700">¥ 0.00</p>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <div class="card p-6 rounded-xl">
+                        <h3 class="text-xl font-bold text-amber-700 mb-2">核心定价公式</h3>
+                        <p class="text-gray-600">总价 = (当日金价 + <span class="font-bold text-red-500">人工费</span>) × 克重</p>
+                        <p class="text-sm text-gray-500 mt-2">记住，您的谈判战场永远是“人工费”。</p>
+                    </div>
+                    <div class="card p-6 rounded-xl">
+                        <h3 class="text-xl font-bold text-amber-700 mb-2">谈判目标</h3>
+                        <p class="text-3xl font-bold text-green-600">30% - 60% OFF</p>
+                        <p class="text-gray-600">在商家报出的工费基础上，争取这个折扣范围是完全可行的。</p>
+                    </div>
+                    <div class="card p-6 rounded-xl">
+                        <h3 class="text-xl font-bold text-amber-700 mb-3">必问“四句话”</h3>
+                        <ul class="space-y-2 text-gray-700">
+                            <li class="flex items-start"><span class="text-amber-600 font-bold mr-2">1.</span> 纯度是999还是9999？</li>
+                            <li class="flex items-start"><span class="text-amber-600 font-bold mr-2">2.</span> 能开收据或小票吗？</li>
+                            <li class="flex items-start"><span class="text-amber-600 font-bold mr-2">3.</span> 现在金价多少？</li>
+                            <li class="flex items-start"><span class="text-amber-600 font-bold mr-2">4.</span> 工费多少？还能优惠吗？</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="price-decoder" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center text-amber-800 mb-4">价格解密：掌控人工费</h2>
+            <p class="text-center text-lg text-gray-600 mb-10 max-w-3xl mx-auto">人工费是商家利润的核心，也是您议价的关键。不同工艺的工费差异巨大，了解行情是成功谈判的第一步。</p>
+            <div class="card p-4 md:p-6 rounded-xl shadow-lg">
+                <div class="chart-container">
+                    <canvas id="laborFeeChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="market-map" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center text-amber-800 mb-4">交互式市场地图</h2>
+            <p class="text-center text-lg text-gray-600 mb-10 max-w-3xl mx-auto">水贝市场如迷宫，点击下方卡片探索各大商场特色，精准定位您的目标。记住，水贝站核心商场的负一楼已全部连通。</p>
+            
+            <div class="mb-10">
+                <h3 class="text-2xl font-bold text-amber-700 mb-4 border-l-4 border-amber-500 pl-4">水贝站集群 (核心区)</h3>
+                <div id="shuibei-cluster" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+
+            <div>
+                <h3 class="text-2xl font-bold text-amber-700 mb-4 border-l-4 border-amber-500 pl-4">田贝站集群 (专业区)</h3>
+                <div id="tianbei-cluster" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+        </section>
+
+        <section id="treasure-routes" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center text-amber-800 mb-4">寻宝路线规划</h2>
+            <p class="text-center text-lg text-gray-600 mb-10 max-w-3xl mx-auto">无论您时间紧张还是想深度探索，我们都为您规划了最佳路线。选择一个方案，开始您的淘金之旅吧！</p>
+            <div class="flex justify-center mb-8">
+                <div class="inline-flex rounded-md shadow-sm" role="group">
+                    <button type="button" id="half-day-btn" class="route-btn btn-secondary active px-6 py-3 text-sm font-medium rounded-l-lg">半日速决路线</button>
+                    <button type="button" id="full-day-btn" class="route-btn btn-secondary px-6 py-3 text-sm font-medium rounded-r-lg">全日深度路线</button>
+                </div>
+            </div>
+            <div id="routes-content"></div>
+        </section>
+
+        <section id="transaction-tips" class="scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center text-amber-800 mb-4">交易锦囊</h2>
+            <p class="text-center text-lg text-gray-600 mb-10 max-w-3xl mx-auto">掌握交易的艺术，从沟通话术到最终核验，每一步都至关重要。</p>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="card p-6 rounded-xl">
+                    <h3 class="text-xl font-bold text-amber-700 mb-4">沟通的艺术：“四问”与“四不问”</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="font-semibold text-green-600 mb-2">应该问 (Do's)</h4>
+                            <ul class="space-y-1 text-sm text-gray-600 list-disc list-inside">
+                                <li>纯度 (999 vs 9999)</li>
+                                <li>能否开收据</li>
+                                <li>当日金价</li>
+                                <li>工费与优惠</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-red-600 mb-2">不建议问 (Don'ts)</h4>
+                            <ul class="space-y-1 text-sm text-gray-600 list-disc list-inside">
+                                <li>是不是真金</li>
+                                <li>能否开发票</li>
+                                <li>有无活动</li>
+                                <li>送不送包装</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="card p-6 rounded-xl">
+                    <h3 class="text-xl font-bold text-amber-700 mb-4">购后保障：鉴定是最后防线</h3>
+                    <p class="text-gray-600 mb-3">完成购买后，请务必立即前往权威机构复检。这是保障您权益最关键的一步！</p>
+                    <div class="text-sm">
+                        <p class="font-semibold">首选鉴定机构：</p>
+                        <p><span class="font-bold">NGTC 国检:</span> 水贝国际2层 / 金展珠宝广场12楼</p>
+                        <p><span class="font-bold">国首检测:</span> 水贝国际19楼</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    
+    <div id="modal" class="hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content w-11/12 md:max-w-2xl bg-white rounded-xl shadow-2xl p-6 md:p-8">
+            <div id="modal-body"></div>
+            <button id="close-modal-btn" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                <span class="text-2xl">&times;</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const craftData = {
+                basic: { name: '素圈/机器工', range: [8, 15], target: 10 },
+                modern: { name: '3D硬金/5G黄金', range: [25, 50], target: 35 },
+                ancient: { name: '古法黄金', range: [40, 80], target: 55 },
+                complex: { name: '复杂设计/设计师款', range: [60, 100], target: 75 }
+            };
+
+            const marketData = {
+                shuibei: [
+                    { name: '水贝国际中心', tags: ['综合', '批发'], bestFor: '金条、基础款、婚嫁九宝', facilities: 'NGTC国检 (2层), 国首检测 (19层)', desc: '批发大佬聚集地，品类齐全，负一楼档口林立，是购买金条或低工费简约款的首选。' },
+                    { name: '水贝壹号', tags: ['新手友好', '低价'], bestFor: '素圈手镯、入门级饰品', facilities: '无', desc: '被誉为“新手小白”的友好起点，以工费低廉著称，流传着“工费砍到8元不是梦”的说法。' },
+                    { name: '特力珠宝大厦', tags: ['潮流', '爆款'], bestFor: '网红款耳环、时尚手链', facilities: '百泰展厅', desc: '潮流风向标，小红书等社交平台上网红爆款、热门设计的集中地，寻找时尚感饰品必逛。' },
+                    { name: '水贝金座', tags: ['高端', '定制'], bestFor: '古法金、设计师款', facilities: '瑞麒展厅, 真真珠宝', desc: '定位高端，汇集众多黄金高定工作室，提供古法錾刻、珐琅彩等独特工艺。' },
+                    { name: '水贝银座', tags: ['多元', '安静'], bestFor: '银饰、珍珠、彩宝', facilities: '瀚誓黄金, 迪恩黄金', desc: '相对人少安静，是选购银饰、珍珠和彩宝的好去处，也隐藏着一些特色黄金档口。' },
+                ],
+                tianbei: [
+                    { name: '金展珠宝广场', tags: ['文化', '热门款'], bestFor: '全网爆款、DIY体验', facilities: '深圳珠宝博物馆 (3-4层), NGTC国检 (12层)', desc: '文化与商业的融合体，不仅是热门爆款的零售市场，还设有免费开放的深圳珠宝博物馆。' },
+                    { name: '水贝万山', tags: ['翡翠', '彩宝'], bestFor: '翡翠、彩宝、银饰', facilities: '无', desc: '非黄金品类的天堂，A/B座主营翡翠，C座是彩宝和网络直播基地。' },
+                ]
+            };
+            
+            const routesData = {
+                halfDay: {
+                    title: '极速任务 (半日游)',
+                    desc: '目标：高效、精准地完成购物清单。',
+                    steps: [
+                        { time: '10:00', action: '抵达水贝站', details: '从D1/D2出口直接进入地下连通层。' },
+                        { time: '10:15 - 12:30', action: '精准寻购', details: '逛水贝壹号、特力大厦、水贝银座，询价拍照，暂不决策。' },
+                        { time: '12:30 - 13:30', action: '战略暂停', details: '前往IBC MALL午餐，冷静审视报价，做出最终决定。' },
+                        { time: '13:30 - 14:30', action: '执行购买', details: '返回选定的商家，进行最后议价并完成付款。' },
+                        { time: '14:30 - 15:00', action: '即时验证', details: '携带所有饰品，前往水贝国际中心2楼的NGTC国检进行鉴定。' },
+                    ]
+                },
+                fullDay: {
+                    title: '深度探索 (全日游)',
+                    desc: '目标：全面体验水贝市场，结合购物与文化探索。',
+                    steps: [
+                        { time: '10:00', action: '建立品质标杆', details: '抵达水贝站，先逛水贝金座，欣赏顶级工艺。' },
+                        { time: '11:00 - 13:00', action: '广泛搜罗', details: '系统性逛遍水贝国际、壹号、特力大厦，收集信息。' },
+                        { time: '13:00 - 14:00', action: '中心点休整', details: '前往KKTIME购物中心午餐，作为两大商圈的中转。' },
+                        { time: '14:00 - 16:00', action: '专业与文化之旅', details: '前往金展珠宝广场，参观3-4楼的深圳珠宝博物馆，并对比价格。' },
+                        { time: '16:00 - 17:00', action: '最终决策', details: '综合全天考察，返回最优商家处完成购买。' },
+                        { time: '17:00后', action: '最终验证', details: '利用金展珠宝广场12楼的NGTC国检进行离场前的最后鉴定。' },
+                    ]
+                }
+            };
+
+            const goldPriceEl = document.getElementById('gold-price');
+            const goldWeightEl = document.getElementById('gold-weight');
+            const craftTypeEl = document.getElementById('craft-type');
+            const laborFeeEl = document.getElementById('labor-fee');
+            const laborFeeValueEl = document.getElementById('labor-fee-value');
+            const totalPriceEl = document.getElementById('total-price');
+
+            function updateCalculator() {
+                const price = parseFloat(goldPriceEl.value) || 0;
+                const weight = parseFloat(goldWeightEl.value) || 0;
+                const laborFee = parseFloat(laborFeeEl.value) || 0;
+                
+                const total = (price + laborFee) * weight;
+                totalPriceEl.textContent = `¥ ${total.toFixed(2)}`;
+            }
+
+            function updateLaborFeeSlider() {
+                const craft = craftTypeEl.value;
+                const data = craftData[craft];
+                laborFeeEl.min = data.range[0];
+                laborFeeEl.max = data.range[1];
+                laborFeeEl.value = data.target;
+                laborFeeValueEl.textContent = `${data.target} 元`;
+                updateCalculator();
+            }
+            
+            laborFeeEl.addEventListener('input', () => {
+                laborFeeValueEl.textContent = `${laborFeeEl.value} 元`;
+                updateCalculator();
+            });
+
+            [goldPriceEl, goldWeightEl, craftTypeEl].forEach(el => {
+                el.addEventListener('input', el === craftTypeEl ? updateLaborFeeSlider : updateCalculator);
+            });
+            
+            updateLaborFeeSlider();
+
+            const ctx = document.getElementById('laborFeeChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.values(craftData).map(c => c.name),
+                    datasets: [{
+                        label: '普遍工费范围 (元/克)',
+                        data: Object.values(craftData).map(c => c.range),
+                        backgroundColor: 'rgba(212, 175, 55, 0.6)',
+                        borderColor: 'rgba(212, 175, 55, 1)',
+                        borderWidth: 1,
+                        borderRadius: 5,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: { display: true, text: '工费 (元/克)' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.raw;
+                                    return `工费范围: ${val[0]} - ${val[1]} 元/克`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const shuibeiContainer = document.getElementById('shuibei-cluster');
+            const tianbeiContainer = document.getElementById('tianbei-cluster');
+            const modal = document.getElementById('modal');
+            const modalBody = document.getElementById('modal-body');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+
+            function createMarketCard(item) {
+                const card = document.createElement('div');
+                card.className = 'card p-5 rounded-xl cursor-pointer';
+                card.innerHTML = `
+                    <h4 class="text-lg font-bold text-amber-800">${item.name}</h4>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        ${item.tags.map(tag => `<span class="text-xs font-medium bg-amber-100 text-amber-800 px-2 py-1 rounded-full">${tag}</span>`).join('')}
+                    </div>
+                    <p class="text-sm text-gray-500 mt-3"><strong>主营:</strong> ${item.bestFor}</p>
+                `;
+                card.addEventListener('click', () => openModal(item));
+                return card;
+            }
+
+            marketData.shuibei.forEach(item => shuibeiContainer.appendChild(createMarketCard(item)));
+            marketData.tianbei.forEach(item => tianbeiContainer.appendChild(createMarketCard(item)));
+            
+            function openModal(item) {
+                modalBody.innerHTML = `
+                    <h3 class="text-2xl font-bold text-amber-700 mb-4">${item.name}</h3>
+                    <p class="text-gray-600 mb-4">${item.desc}</p>
+                    <div class="space-y-2 text-sm text-gray-800 bg-gray-50 p-4 rounded-lg">
+                        <p><strong>适合购买:</strong> ${item.bestFor}</p>
+                        <p><strong>关键设施:</strong> ${item.facilities}</p>
+                    </div>
+                `;
+                modal.classList.remove('hidden');
+            }
+
+            closeModalBtn.addEventListener('click', () => modal.classList.add('hidden'));
+            modal.addEventListener('click', (e) => {
+                if (e.target.id === 'modal' || e.target.classList.contains('modal-backdrop')) {
+                    modal.classList.add('hidden');
+                }
+            });
+
+            const routesContent = document.getElementById('routes-content');
+            const halfDayBtn = document.getElementById('half-day-btn');
+            const fullDayBtn = document.getElementById('full-day-btn');
+
+            function renderRoute(routeKey) {
+                const data = routesData[routeKey];
+                routesContent.innerHTML = `
+                    <div class="card p-6 md:p-8 rounded-xl max-w-4xl mx-auto">
+                        <h3 class="text-2xl font-bold text-amber-800 mb-2">${data.title}</h3>
+                        <p class="text-gray-600 mb-6">${data.desc}</p>
+                        <div class="space-y-4">
+                            ${data.steps.map(step => `
+                                <div class="flex items-start">
+                                    <div class="flex-shrink-0 w-24 text-right pr-4">
+                                        <p class="font-bold text-amber-600">${step.time}</p>
+                                    </div>
+                                    <div class="relative w-full pl-6 border-l-2 border-amber-200">
+                                        <div class="absolute -left-[9px] top-1 w-4 h-4 bg-amber-500 rounded-full border-2 border-white"></div>
+                                        <h4 class="font-semibold text-gray-800">${step.action}</h4>
+                                        <p class="text-sm text-gray-500">${step.details}</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            halfDayBtn.addEventListener('click', () => {
+                renderRoute('halfDay');
+                halfDayBtn.classList.add('active');
+                fullDayBtn.classList.remove('active');
+            });
+
+            fullDayBtn.addEventListener('click', () => {
+                renderRoute('fullDay');
+                fullDayBtn.classList.add('active');
+                halfDayBtn.classList.remove('active');
+            });
+            
+            renderRoute('halfDay');
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('section');
+
+            window.addEventListener('scroll', () => {
+                let current = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    if (pageYOffset >= sectionTop - 80) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href').includes(current)) {
+                        link.classList.add('active');
+                    }
+                });
+            });
+            
+            navLinks.forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+
+        });
+    </script>
+</body>
+</html>
